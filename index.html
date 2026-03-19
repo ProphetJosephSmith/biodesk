@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioDes k — FDA Catalyst Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0c0f;--bg2:#111419;--bg3:#181c22;--bg4:#1e232b;
+  --border:#2a2f3a;--border2:#343b48;
+  --text:#c8d0dc;--text2:#8892a0;--text3:#4a5568;
+  --green:#00d084;--green2:#009e63;--red:#ff4d6a;--red2:#cc3a54;
+  --amber:#f5a623;--blue:#3b9eff;--purple:#a78bfa;
+  --font-mono:'IBM Plex Mono',monospace;
+  --font-sans:'IBM Plex Sans',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-mono);font-size:12px}
+.terminal{display:flex;flex-direction:column;height:100vh}
+
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:6px 12px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.topbar .logo{font-size:13px;font-weight:600;color:#fff;letter-spacing:2px}
+.topbar .logo span{color:var(--amber)}
+.ticker-strip{display:flex;gap:16px;overflow:hidden;flex:1}
+.tick{display:flex;gap:5px;font-size:11px;white-space:nowrap}
+.tick .sym{color:#fff;font-weight:600}
+.tick .chg.up{color:var(--green)}
+.tick .chg.dn{color:var(--red)}
+.topbar-right{display:flex;gap:12px;align-items:center;font-size:11px;color:var(--text2)}
+.topbar-right .live{color:var(--green);font-weight:600}
+.topbar-right .live::before{content:'● ';font-size:8px}
+
+.nav{background:var(--bg2);border-bottom:1px solid var(--border);display:flex}
+.nav-btn{padding:7px 16px;font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--text2);background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.5px;text-transform:uppercase;transition:all .15s}
+.nav-btn:hover{color:var(--text);background:var(--bg3)}
+.nav-btn.active{color:var(--amber);border-bottom-color:var(--amber)}
+
+.main{display:grid;grid-template-columns:1fr 320px;flex:1;overflow:hidden;min-height:0}
+.main-left{display:flex;flex-direction:column;overflow:hidden}
+.main-right{border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+
+.sec-hdr{background:var(--bg2);border-bottom:1px solid var(--border);padding:6px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.sec-hdr h2{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text2);font-weight:500}
+.sec-hdr .badge{font-size:10px;background:var(--bg4);border:1px solid var(--border2);color:var(--text2);padding:2px 8px;border-radius:2px}
+
+.cat-table-wrap{overflow-y:auto;flex:1}
+.cat-table{width:100%;border-collapse:collapse}
+.cat-table thead tr{background:var(--bg3);position:sticky;top:0;z-index:1}
+.cat-table th{padding:6px 10px;text-align:left;font-size:10px;font-weight:500;color:var(--text3);letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap}
+.cat-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
+.cat-table tr{cursor:pointer;transition:background .1s}
+.cat-table tr:hover td{background:var(--bg3)}
+.cat-table tr.selected td{background:var(--bg4);border-left:2px solid var(--amber)}
+.ticker-cell{color:#fff;font-weight:600;font-size:13px}
+.drug-cell{color:var(--text);font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.drug-sub{color:var(--text3);font-size:10px;margin-top:2px}
+.date-cell{color:var(--text2);font-size:11px}
+.days-badge{display:inline-block;padding:2px 7px;border-radius:2px;font-size:10px;font-weight:600}
+.days-hot{background:rgba(255,77,106,.12);color:var(--red);border:1px solid rgba(255,77,106,.25)}
+.days-warm{background:rgba(245,166,35,.1);color:var(--amber);border:1px solid rgba(245,166,35,.25)}
+.days-cool{background:rgba(59,158,255,.1);color:var(--blue);border:1px solid rgba(59,158,255,.25)}
+.prob-cell{display:flex;align-items:center;gap:8px}
+.prob-bar-bg{height:4px;background:var(--bg4);border-radius:2px;flex:1;min-width:60px}
+.prob-bar{height:4px;border-radius:2px}
+.prob-num{font-size:11px;min-width:32px;text-align:right}
+.type-pill{display:inline-block;padding:1px 6px;border-radius:2px;font-size:10px;font-weight:500;letter-spacing:.3px}
+.type-pdufa{background:rgba(167,139,250,.12);color:var(--purple);border:1px solid rgba(167,139,250,.25)}
+.type-phase3{background:rgba(59,158,255,.1);color:var(--blue);border:1px solid rgba(59,158,255,.25)}
+.type-adcom{background:rgba(245,166,35,.1);color:var(--amber);border:1px solid rgba(245,166,35,.25)}
+.iv-cell{font-size:11px}
+.iv-up{color:var(--green)}
+.iv-down{color:var(--red)}
+
+.chart-area{border-top:1px solid var(--border);height:160px;background:var(--bg);padding:0 12px 8px;flex-shrink:0}
+.chart-label{font-size:9px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;padding:6px 0 4px}
+
+.detail-panel{flex:1;overflow-y:auto;padding:12px}
+.detail-ticker{font-size:22px;font-weight:600;color:#fff;line-height:1}
+.detail-drug{font-size:12px;color:var(--text2);margin-top:4px}
+.detail-price{font-size:28px;font-weight:600;margin-top:10px}
+.detail-chg{font-size:12px;margin-top:2px}
+.detail-chg.up{color:var(--green)}
+.detail-chg.dn{color:var(--red)}
+.divider{border:none;border-top:1px solid var(--border);margin:12px 0}
+.kv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kv{display:flex;flex-direction:column;gap:2px}
+.kv .k{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--text3)}
+.kv .v{font-size:12px;color:var(--text);font-weight:500}
+.kv .v.up{color:var(--green)}
+.kv .v.dn{color:var(--red)}
+.kv .v.amber{color:var(--amber)}
+.thesis-box{background:var(--bg3);border:1px solid var(--border);border-radius:2px;padding:10px;margin-top:12px}
+.thesis-box .th-hdr{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--text3);margin-bottom:6px}
+.thesis-box p{font-size:11px;line-height:1.6;color:var(--text2);font-family:var(--font-sans)}
+.prob-meter{margin-top:12px}
+.prob-meter-label{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-bottom:4px}
+.prob-meter-track{height:8px;background:var(--bg4);border-radius:2px}
+.prob-meter-fill{height:8px;border-radius:2px;transition:width .4s}
+.options-box{margin-top:12px}
+.options-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:11px}
+.options-row:last-child{border:none}
+.opt-label{color:var(--text2)}
+.opt-val{font-weight:500}
+.trade-btns{display:flex;gap:8px;margin-top:14px}
+.trade-btn{flex:1;padding:8px;font-family:var(--font-mono);font-size:11px;font-weight:600;border:none;border-radius:2px;cursor:pointer;letter-spacing:.5px;transition:opacity .15s}
+.trade-btn:hover{opacity:.85}
+.trade-btn.bull{background:var(--green2);color:#fff}
+.trade-btn.bear{background:var(--red2);color:#fff}
+.trade-btn.neutral{background:var(--bg4);color:var(--text);border:1px solid var(--border2)}
+
+.news-panel{border-top:1px solid var(--border);flex-shrink:0}
+.news-sec{background:var(--bg2);border-bottom:1px solid var(--border);padding:5px 12px;font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text3)}
+.news-item{padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s}
+.news-item:hover{background:var(--bg3)}
+.news-item .n-src{font-size:9px;color:var(--blue);text-transform:uppercase;letter-spacing:.5px}
+.news-item .n-headline{font-size:11px;color:var(--text);margin-top:2px;line-height:1.4;font-family:var(--font-sans)}
+.news-item .n-time{font-size:9px;color:var(--text3);margin-top:2px}
+
+.bottombar{background:var(--bg2);border-top:1px solid var(--border);padding:4px 12px;display:flex;gap:20px;font-size:10px;color:var(--text3);flex-shrink:0}
+.bottombar span b{color:var(--text2)}
+
+select{background:var(--bg4);color:var(--text2);border:1px solid var(--border2);padding:2px 6px;font-family:var(--font-mono);font-size:10px;border-radius:2px}
+</style>
+</head>
+<body>
+<div class="terminal">
+  <div class="topbar">
+    <div class="logo">BIO<span>DESK</span></div>
+    <div class="ticker-strip" id="tickerStrip"></div>
+    <div class="topbar-right">
+      <span class="live">LIVE</span>
+      <span id="clock"></span>
+      <span>PDUFA CALENDAR Q2 2025</span>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="nav-btn active">PDUFA / Catalysts</button>
+    <button class="nav-btn">Calendar View</button>
+    <button class="nav-btn">Screener</button>
+    <button class="nav-btn">Trade Ideas</button>
+  </div>
+
+  <div class="main">
+    <div class="main-left">
+      <div class="sec-hdr">
+        <h2>Upcoming FDA Catalysts</h2>
+        <div style="display:flex;gap:8px">
+          <select id="filterType" onchange="renderTable()">
+            <option value="all">All Types</option>
+            <option value="PDUFA">PDUFA</option>
+            <option value="Phase 3">Phase 3</option>
+            <option value="AdCom">AdCom</option>
+          </select>
+          <select id="filterProb" onchange="renderTable()">
+            <option value="all">All Prob</option>
+            <option value="high">High (&gt;70%)</option>
+            <option value="mid">Mid (40–70%)</option>
+            <option value="low">Low (&lt;40%)</option>
+          </select>
+        </div>
+      </div>
+      <div class="cat-table-wrap">
+        <table class="cat-table">
+          <thead>
+            <tr>
+              <th>Ticker</th>
+              <th>Drug / Indication</th>
+              <th>Type</th>
+              <th>PDUFA Date</th>
+              <th>Days</th>
+              <th>Approval Prob</th>
+              <th>IV / Move</th>
+              <th>Mkt Cap</th>
+            </tr>
+          </thead>
+          <tbody id="catBody"></tbody>
+        </table>
+      </div>
+      <div class="chart-area">
+        <div class="chart-label" id="chartLabel">SELECT A CATALYST TO VIEW PRICE ACTION</div>
+        <canvas id="priceChart" style="width:100%;height:120px"></canvas>
+      </div>
+    </div>
+
+    <div class="main-right">
+      <div class="sec-hdr">
+        <h2>Detail</h2>
+        <span class="badge" id="detailBadge">—</span>
+      </div>
+      <div class="detail-panel" id="detailPanel">
+        <div style="color:var(--text3);font-size:11px;margin-top:40px;text-align:center;line-height:2">
+          Click a row to load<br>catalyst detail &amp; trade setup
+        </div>
+      </div>
+      <div class="news-panel">
+        <div class="news-sec">Recent News</div>
+        <div id="newsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <span>VIX <b>18.4</b></span>
+    <span>XBI <b style="color:var(--green)">+1.2%</b></span>
+    <span>IBB <b style="color:var(--red)">-0.4%</b></span>
+    <span>NBI <b style="color:var(--green)">+0.7%</b></span>
+    <span style="margin-left:auto">biodesk.io · Data: simulated · Not financial advice</span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const catalysts=[
+  {ticker:'MRSN',drug:'Upifitamab Rilsedorogene',indication:'Sanfilippo A',type:'PDUFA',date:'2025-04-14',days:27,prob:82,iv:94,move:38,cap:'$1.2B',price:'18.40',chg:'+2.14',chgPct:'+13.2%',bull:true,thesis:'Rare pediatric disease with orphan status. Breakthrough designation. Primary endpoint met. AdCom voted 14-3 in favor. Strong efficacy vs natural history. Bull case: $45+. Bear: labeling restrictions if safety signal.',straddle:'$6.20',callSkew:'+3.2%',histVol:62,news:[{src:'STAT News',h:"FDA AdCom votes 14-3 in favor of MRSN's gene therapy ahead of PDUFA",t:'2h ago'},{src:'Bloomberg',h:'Analysts raise PT on MRSN ahead of catalyst; options signal 38% move',t:'5h ago'}]},
+  {ticker:'VKTX',drug:'VK2735',indication:'Obesity (SC)',type:'PDUFA',date:'2025-04-22',days:35,prob:71,iv:78,move:28,cap:'$4.1B',price:'32.10',chg:'-0.80',chgPct:'-2.4%',bull:true,thesis:'Dual GLP-1/GIP agonist competing in obesity megamarket. Phase 3 showed -15.6% weight loss vs placebo. Manufacturing capacity secured. Competition from LLY/NVO significant. Bull: $60. Bear: label limiting chronic use.',straddle:'$8.40',callSkew:'+1.1%',histVol:55,news:[{src:'Reuters',h:'Viking Therapeutics obesity drug submission accepted; PDUFA set for April',t:'1d ago'},{src:'FiercePharma',h:'GLP-1 market projections raised to $150B by 2030 as new entrants near approval',t:'2d ago'}]},
+  {ticker:'SMMT',drug:'Imetelstat',indication:'Lower-risk MDS',type:'PDUFA',date:'2025-05-09',days:52,prob:58,iv:72,move:35,cap:'$2.8B',price:'12.20',chg:'+0.44',chgPct:'+3.7%',bull:null,thesis:'First telomerase inhibitor. AdCom narrowly approved 8-5 raising label debate. Risk: FDA may require REMS. Transfusion independence endpoint hit but OS benefit unclear. High binary risk profile.',straddle:'$4.10',callSkew:'-0.8%',histVol:70,news:[{src:'MedPage',h:'Imetelstat AdCom yields narrow 8-5 vote; label scope key risk',t:'3d ago'},{src:'Endpoints',h:'SMMT options pricing in outsized 35% move into May PDUFA',t:'4d ago'}]},
+  {ticker:'ACAD',drug:'Pimavanserin',indication:"Alzheimer's Psychosis",type:'PDUFA',date:'2025-05-16',days:59,prob:45,iv:55,move:22,cap:'$1.9B',price:'15.60',chg:'-0.20',chgPct:'-1.3%',bull:false,thesis:'Third sNDA attempt after two CRLs. FDA previously cited inadequate subgroup analysis. Company resubmitted with new statistical framework. Market skeptical — stock already discounting failure. Asymmetric upside if approved.',straddle:'$3.30',callSkew:'-2.1%',histVol:45,news:[{src:'Endpoints',h:'ACAD files third sNDA for pimavanserin; FDA grants standard review',t:'1w ago'}]},
+  {ticker:'RCUS',drug:'Domvanalimab',indication:'NSCLC 1L (combo)',type:'Phase 3',date:'2025-06-04',days:78,prob:38,iv:68,move:42,cap:'$0.9B',price:'8.20',chg:'+0.11',chgPct:'+1.4%',bull:false,thesis:'Anti-TIGIT + zimberelimab combo in PD-L1 high NSCLC. Crowded space; tiragolumab and others have failed. If data lands, AZN partnership accelerates. Bear case is consensus. Lottery ticket for contrarians.',straddle:'$2.80',callSkew:'-1.9%',histVol:80,news:[{src:'ASCO',h:'RCUS/AZN NSCLC combo data expected at ASCO 2025 ahead of filing',t:'3d ago'}]},
+  {ticker:'KRYS',drug:'Beremagene Geperpavec',indication:'DEB (Wound)',type:'PDUFA',date:'2025-06-18',days:92,prob:77,iv:50,move:18,cap:'$3.6B',price:'44.80',chg:'+1.20',chgPct:'+2.8%',bull:true,thesis:'Gene therapy for dystrophic epidermolysis bullosa. Orphan / Rare. Pivotal trial strong. No AdCom required by FDA. Clean regulatory path. Krystal well-positioned with manufacturing. Low implied move suggests market high-conviction.',straddle:'$7.80',callSkew:'+2.4%',histVol:38,news:[{src:'FierceBiotech',h:'Krystal Biotech nears approval for second gene therapy; analysts bullish',t:'5d ago'}]},
+  {ticker:'BLUE',drug:'Lovotibeglogene',indication:'Sickle Cell (Alt)',type:'AdCom',date:'2025-07-11',days:115,prob:29,iv:85,move:55,cap:'$0.4B',price:'2.80',chg:'+0.08',chgPct:'+2.9%',bull:false,thesis:'Competing with CRISPR/Vertex approved therapy. bluebird facing existential risk; balance sheet stressed. AdCom will scrutinize manufacturing reproducibility. High IV reflects lottery-ticket status. Defined risk via options.',straddle:'$1.20',callSkew:'-3.5%',histVol:95,news:[{src:'Bloomberg',h:'Bluebird bio AdCom announced; manufacturing questions remain key risk',t:'2d ago'}]},
+];
+
+const newsDefault=[
+  {src:'STAT News',h:'FDA approvals on pace for record year; novel therapies dominate review slate',t:'1h ago'},
+  {src:'Bloomberg Intelligence',h:'Biotech M&A picks up as large pharma deploys cash ahead of LOEs',t:'3h ago'},
+  {src:'Endpoints News',h:'Options market pricing in elevated vol across 14 upcoming PDUFA dates',t:'6h ago'}
+];
+
+let selected=null,chartInst=null;
+
+function daysClass(d){return d<=30?'days-hot':d<=60?'days-warm':'days-cool'}
+function typeClass(t){return t==='PDUFA'?'type-pdufa':t==='Phase 3'?'type-phase3':'type-adcom'}
+function probColor(p){return p>=65?'#00d084':p>=40?'#f5a623':'#ff4d6a'}
+
+function renderTable(){
+  const tf=document.getElementById('filterType').value;
+  const pf=document.getElementById('filterProb').value;
+  const filtered=catalysts.filter(c=>{
+    if(tf!=='all'&&c.type!==tf)return false;
+    if(pf==='high'&&c.prob<70)return false;
+    if(pf==='mid'&&(c.prob<40||c.prob>70))return false;
+    if(pf==='low'&&c.prob>=40)return false;
+    return true;
+  });
+  document.getElementById('catBody').innerHTML=filtered.map(c=>`
+    <tr onclick="selectRow(${catalysts.indexOf(c)})" class="${selected===catalysts.indexOf(c)?'selected':''}">
+      <td class="ticker-cell">${c.ticker}</td>
+      <td class="drug-cell"><div>${c.drug}</div><div class="drug-sub">${c.indication}</div></td>
+      <td><span class="type-pill ${typeClass(c.type)}">${c.type}</span></td>
+      <td class="date-cell">${c.date}</td>
+      <td><span class="days-badge ${daysClass(c.days)}">${c.days}D</span></td>
+      <td class="prob-cell">
+        <div class="prob-bar-bg"><div class="prob-bar" style="width:${c.prob}%;background:${probColor(c.prob)}"></div></div>
+        <span class="prob-num" style="color:${probColor(c.prob)}">${c.prob}%</span>
+      </td>
+      <td class="iv-cell"><span class="${c.chgPct.startsWith('+')?'iv-up':'iv-down'}">${c.iv}% IV</span><br><span style="color:var(--text3);font-size:10px">±${c.move}% exp</span></td>
+      <td style="color:var(--text2)">${c.cap}</td>
+    </tr>
+  `).join('');
+}
+
+function selectRow(idx){
+  selected=idx;
+  renderTable();
+  const c=catalysts[idx];
+  document.getElementById('detailBadge').textContent=c.type+' · '+c.date;
+  const isUp=c.chgPct.startsWith('+');
+  document.getElementById('detailPanel').innerHTML=`
+    <div class="detail-ticker">${c.ticker}</div>
+    <div class="detail-drug">${c.drug} · ${c.indication}</div>
+    <div class="detail-price">$${c.price}</div>
+    <div class="detail-chg ${isUp?'up':'dn'}">${c.chg} (${c.chgPct}) today</div>
+    <hr class="divider">
+    <div class="kv-grid">
+      <div class="kv"><span class="k">Mkt Cap</span><span class="v">${c.cap}</span></div>
+      <div class="kv"><span class="k">PDUFA</span><span class="v amber">${c.date}</span></div>
+      <div class="kv"><span class="k">Days Out</span><span class="v">${c.days}D</span></div>
+      <div class="kv"><span class="k">Type</span><span class="v">${c.type}</span></div>
+      <div class="kv"><span class="k">Approval Prob</span><span class="v" style="color:${probColor(c.prob)}">${c.prob}%</span></div>
+      <div class="kv"><span class="k">Impl. Vol</span><span class="v">${c.iv}%</span></div>
+      <div class="kv"><span class="k">Hist. Vol</span><span class="v">${c.histVol}%</span></div>
+      <div class="kv"><span class="k">Exp. Move</span><span class="v">±${c.move}%</span></div>
+    </div>
+    <div class="prob-meter">
+      <div class="prob-meter-label"><span>Approval Probability</span><span>${c.prob}%</span></div>
+      <div class="prob-meter-track"><div class="prob-meter-fill" style="width:${c.prob}%;background:${probColor(c.prob)}"></div></div>
+    </div>
+    <div class="thesis-box">
+      <div class="th-hdr">Catalyst Thesis</div>
+      <p>${c.thesis}</p>
+    </div>
+    <div class="options-box">
+      <div class="news-sec" style="margin:12px 0 0;padding:5px 0">OPTIONS SNAPSHOT</div>
+      <div class="options-row"><span class="opt-label">ATM Straddle</span><span class="opt-val">${c.straddle}</span></div>
+      <div class="options-row"><span class="opt-label">Call Skew</span><span class="opt-val" style="color:${c.callSkew.startsWith('+')?'var(--green)':'var(--red)'}">${c.callSkew}</span></div>
+      <div class="options-row"><span class="opt-label">IV vs HV</span><span class="opt-val" style="color:${c.iv>c.histVol?'var(--amber)':'var(--green)'}">${c.iv>c.histVol?'Rich (IV > HV)':'Cheap (IV < HV)'}</span></div>
+      <div class="options-row"><span class="opt-label">Strategy Signal</span><span class="opt-val" style="color:var(--purple)">${c.iv>c.histVol?'Sell Straddle / Strangle':'Buy Calls / Spreads'}</span></div>
+    </div>
+    <div class="trade-btns">
+      <button class="trade-btn bull">BULL SETUP</button>
+      <button class="trade-btn bear">BEAR SETUP</button>
+    </div>
+    <button class="trade-btn neutral" style="width:100%;margin-top:8px">FULL ANALYSIS</button>
+  `;
+  document.getElementById('newsList').innerHTML=c.news.map(n=>`
+    <div class="news-item"><div class="n-src">${n.src}</div><div class="n-headline">${n.h}</div><div class="n-time">${n.t}</div></div>
+  `).join('');
+  renderSparkline(c);
+  document.getElementById('chartLabel').textContent=c.ticker+' — 90D PRICE ACTION (simulated)';
+}
+
+function renderSparkline(c){
+  const ctx=document.getElementById('priceChart').getContext('2d');
+  if(chartInst){chartInst.destroy()}
+  const pts=90;
+  const base=parseFloat(c.price)*0.75;
+  const data=[];let v=base;
+  for(let i=0;i<pts;i++){v+=v*(Math.random()*.04-.018);data.push(parseFloat(v.toFixed(2)))}
+  data[pts-1]=parseFloat(c.price);
+  const color=c.chgPct.startsWith('+')?'#00d084':'#ff4d6a';
+  chartInst=new Chart(ctx,{
+    type:'line',
+    data:{labels:data.map((_,i)=>i),datasets:[{data,borderColor:color,borderWidth:1.5,pointRadius:0,fill:true,
+      backgroundColor:(ctx2=>{const g=ctx2.chart.ctx.createLinearGradient(0,0,0,100);g.addColorStop(0,color+'33');g.addColorStop(1,color+'00');return g})()
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{x:{display:false},y:{display:true,grid:{color:'#2a2f3a',lineWidth:.5},ticks:{color:'#4a5568',font:{size:9},maxTicksLimit:4}}},
+      animation:{duration:400}
+    }
+  });
+}
+
+const tickerData=[
+  {sym:'XBI',p:'+1.2%',up:true},{sym:'IBB',p:'-0.4%',up:false},{sym:'MRSN',p:'+13.2%',up:true},
+  {sym:'VKTX',p:'-2.4%',up:false},{sym:'SMMT',p:'+3.7%',up:true},{sym:'KRYS',p:'+2.8%',up:true},
+  {sym:'ACAD',p:'-1.3%',up:false},{sym:'RCUS',p:'+1.4%',up:true},{sym:'BLUE',p:'+2.9%',up:true}
+];
+document.getElementById('tickerStrip').innerHTML=tickerData.map(t=>`<div class="tick"><span class="sym">${t.sym}</span><span class="chg ${t.up?'up':'dn'}">${t.p}</span></div>`).join('');
+document.getElementById('newsList').innerHTML=newsDefault.map(n=>`<div class="news-item"><div class="n-src">${n.src}</div><div class="n-headline">${n.h}</div><div class="n-time">${n.t}</div></div>`).join('');
+
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clock').textContent=now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' ET';
+}
+updateClock();setInterval(updateClock,1000);
+renderTable();
+</script>
+</body>
+</html>
